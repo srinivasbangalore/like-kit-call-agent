@@ -71,8 +71,11 @@ def prewarm(proc: JobProcess) -> None:
 
 # Colab has only 2 CPUs and the GPU models keep them busy; LiveKit's default
 # (stop accepting calls above 70% CPU) would make the agent look "unavailable".
+# The worker's local health-check server defaults to port 8081 in "start" mode, which can
+# already be taken on Colab (or by an earlier agent run); 0 picks any free port.
 server = AgentServer(setup_fnc=prewarm, num_idle_processes=1,
-                     load_threshold=float(os.environ.get("LOAD_THRESHOLD", "inf")))
+                     load_threshold=float(os.environ.get("LOAD_THRESHOLD", "inf")),
+                     port=int(os.environ.get("AGENT_HTTP_PORT", "0")))
 
 
 @server.rtc_session(agent_name=AGENT_NAME)

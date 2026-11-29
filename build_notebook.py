@@ -131,10 +131,16 @@ import os, subprocess, time
 from google.colab import userdata
 for k in ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]:
     os.environ[k] = userdata.get(k)
+!pkill -f "agent.py start" ; sleep 2   # stop an agent left over from an earlier run of this cell
 agent_proc = subprocess.Popen(["python", "agent.py", "start"], stdout=open("agent.log", "w"),
                               stderr=subprocess.STDOUT)
-time.sleep(20)
-!grep -iE "registered|error|warn" agent.log | tail -n 5
+for _ in range(60):
+    time.sleep(2)
+    log = open("agent.log").read()
+    if "registered worker" in log or agent_proc.poll() is not None:
+        break
+print("agent running:", agent_proc.poll() is None, "| registered:", "registered worker" in log)
+!grep -iE "registered worker|error|warn" agent.log | tail -n 5
 """),
     md("""
 ## 8. Talk to it
