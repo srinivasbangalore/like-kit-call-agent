@@ -46,10 +46,19 @@ The agent only makes **outbound** connections to LiveKit, so Colab needs no open
    **dispatch rule** for it (*Individual* rooms). You can also test without a phone using the
    *Agents Playground* (step 8).
 
+**On Kaggle instead of Colab:** verify your phone number (kaggle.com → profile picture → *Settings*),
+then in this notebook choose *Settings → Accelerator → GPU T4 x2* and switch *Internet* on (both are
+in the editor's top menu or the right-hand panel). Add the three LiveKit values under
+*Add-ons → Secrets* and tick them for this notebook.
+
 Run the cells top to bottom. First run downloads ~10 GB of models (≈10 min).
 """),
     md("## 1. Check the GPU"),
     code("""
+import shutil
+if shutil.which("nvidia-smi") is None:
+    raise SystemExit("No GPU in this session. Colab: Runtime > Change runtime type > T4 GPU. "
+                     "Kaggle: Settings > Accelerator > GPU T4 x2 (needs a verified phone number).")
 !nvidia-smi --query-gpu=name,memory.total --format=csv
 """),
     md("""
@@ -128,9 +137,14 @@ Look for `registered worker` in the log.
 """),
     code("""
 import os, subprocess, time
-from google.colab import userdata
+try:                                   # Colab: 🔑 Secrets panel
+    from google.colab import userdata
+    get_secret = userdata.get
+except ImportError:                    # Kaggle: Add-ons > Secrets
+    from kaggle_secrets import UserSecretsClient
+    get_secret = UserSecretsClient().get_secret
 for k in ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]:
-    os.environ[k] = userdata.get(k)
+    os.environ[k] = get_secret(k)
 !pkill -f "agent.py start" ; sleep 2   # stop an agent left over from an earlier run of this cell
 agent_proc = subprocess.Popen(["python", "agent.py", "start"], stdout=open("agent.log", "w"),
                               stderr=subprocess.STDOUT)

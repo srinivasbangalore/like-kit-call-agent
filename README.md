@@ -57,6 +57,19 @@ Tuning:
   `ASR_MODEL=Qwen/Qwen3-ASR-1.7B` and `TTS_MODEL=Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`. The 1.7B TTS
   also accepts style instructions.
 
+## Running it on Kaggle instead of Colab
+
+The same notebook runs on Kaggle Notebooks, which offer free T4 GPUs for about 30 hours a week.
+1. Verify your phone number. Kaggle only gives notebooks a GPU and internet access after this.
+   Go to kaggle.com → your profile picture → *Settings* → *Phone verification*.
+2. Create a notebook (*Create → New Notebook*), then *File → Import Notebook* and choose
+   `qwen_livekit_phone_agent.ipynb`.
+3. Under *Settings* (in the editor's top menu or the right-hand panel), set *Accelerator* to
+   **GPU T4 x2** and switch **Internet** on.
+4. Add `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` under *Add-ons → Secrets*, and
+   tick each one for this notebook.
+5. Run the cells top to bottom. Step 1 stops with a clear message if the GPU isn't enabled.
+
 ## Running the agent on AWS CloudShell
 
 AWS CloudShell gives you **1 vCPU, 2 GiB RAM, no GPU**, and **1 GB of storage** that persists
