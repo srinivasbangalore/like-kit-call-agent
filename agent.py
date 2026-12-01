@@ -5,6 +5,8 @@ Run (after model_server.py and Ollama are up, and LIVEKIT_* env vars are set):
     python agent.py dev          # verbose logs
 Env: LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LLM_MODEL (default qwen2.5:7b),
      OLLAMA_URL (default http://127.0.0.1:11434/v1), AGENT_NAME (optional).
+     For any other OpenAI-compatible LLM endpoint, set LLM_BASE_URL (overrides OLLAMA_URL)
+     and LLM_API_KEY. MODEL_SERVER_URL points the speech plugins at a remote model server.
 """
 
 from __future__ import annotations
@@ -24,7 +26,9 @@ from qwen_plugins import QwenSTT, QwenTTS
 
 log = logging.getLogger("qwen-voice-agent")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5:7b")
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1")
+OLLAMA_URL = (os.environ.get("LLM_BASE_URL") or os.environ.get("OLLAMA_URL")
+              or "http://127.0.0.1:11434/v1")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")  # set for hosted OpenAI-compatible endpoints
 AGENT_NAME = os.environ.get("AGENT_NAME", "")  # empty = join every new room automatically
 
 INSTRUCTIONS = """You are a friendly, concise voice assistant answering a phone call.
@@ -65,6 +69,12 @@ class VoiceAssistant(Agent):
         return "\n".join(results) or "No results found."
 
 
+def make_llm() -> openai.LLM:
+    if LLM_API_KEY:  # hosted OpenAI-compatible endpoint
+        return openai.LLM(model=LLM_MODEL, base_url=OLLAMA_URL, api_key=LLM_API_KEY, temperature=0.4)
+    return openai.LLM.with_ollama(model=LLM_MODEL, base_url=OLLAMA_URL, temperature=0.4)
+
+
 def prewarm(proc: JobProcess) -> None:
     proc.userdata["vad"] = silero.VAD.load()
 
@@ -83,7 +93,7 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=QwenSTT(),
-        llm=openai.LLM.with_ollama(model=LLM_MODEL, base_url=OLLAMA_URL, temperature=0.4),
+        llm=make_llm(),
         tts=QwenTTS(),
         min_endpointing_delay=0.4,
     )

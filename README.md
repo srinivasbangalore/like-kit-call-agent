@@ -19,6 +19,7 @@ caller ──phone──▶ LiveKit Cloud (free US number + SIP) ──WebRTC─
 | `agent.py` | The LiveKit agent: instructions, tools (`get_current_time`, `web_search`), greeting. |
 | `smoke_test.py` | Tests STT, TTS, ASR↔TTS round trip and the LLM + tools without a phone. |
 | `build_notebook.py` | Regenerates the notebook from the `.py` files (run after editing them). |
+| `cloudshell/setup.sh`, `cloudshell/run.sh` | Install and run the agent on AWS CloudShell (or any Linux box). See below. |
 | `.env.example` | The environment variables for local runs. Copy it to `.env`, which git ignores. In Colab, use Secrets instead. |
 
 > **Clock tip:** LiveKit rejects tokens from a machine whose clock is more than about a minute off
@@ -55,6 +56,41 @@ Tuning:
 - **Bigger models** (an A100/L4 Colab GPU is recommended):
   `ASR_MODEL=Qwen/Qwen3-ASR-1.7B` and `TTS_MODEL=Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`. The 1.7B TTS
   also accepts style instructions.
+
+## Running the agent on AWS CloudShell
+
+AWS CloudShell gives you **1 vCPU, 2 GiB RAM, no GPU**, and **1 GB of storage** that persists
+(your home folder). That is enough for the **agent** itself: the LiveKit connection, voice-activity
+detection, turn-taking and tools. It is **not** enough for the Qwen models. The 7B LLM alone needs
+about 5 GB of RAM, and the speech models need a GPU to answer in under a few seconds. On CloudShell,
+the agent therefore uses models that run somewhere else:
+
+| Setting in `.env` | What it points to |
+|---|---|
+| `MODEL_SERVER_URL` | A `model_server.py` running on a GPU machine, such as an EC2 `g4dn.xlarge` (T4). Set `FAKE_MODELS=1` instead to test with beeps. |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Any OpenAI-compatible chat endpoint. That can be Ollama on your GPU machine (no key needed) or a hosted service that serves Qwen. |
+
+```bash
+git clone https://github.com/srinivasbangalore/like-kit-call-agent.git
+cd like-kit-call-agent
+bash cloudshell/setup.sh          # one time: Python 3.12 + LiveKit Agents in ~/.lk-agent-venv (~450 MB)
+nano .env                         # fill in LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET
+bash cloudshell/run.sh check      # agent registers with LiveKit, then stops: proves the setup works
+bash cloudshell/run.sh start      # run it (needs MODEL_SERVER_URL + LLM_BASE_URL, or FAKE_MODELS=1)
+bash cloudshell/run.sh status     # also: logs, stop
+```
+
+Things to know:
+- **CloudShell isn't meant for long-running servers.** It ends a session after about 20–30 minutes
+  without keyboard activity, and that stops the agent. Use it for trying things out. For a phone line
+  that stays up, run the same scripts on an EC2 instance.
+- **Keep your secrets out of the repo.** `.env` is gitignored, and `setup.sh` sets its permissions so
+  only you can read it.
+- **Model server security.** `model_server.py` and Ollama listen on localhost only and have no
+  authentication. Don't open their ports to the internet. Reach them from CloudShell through an SSH
+  tunnel instead:
+  `ssh -N -L 8765:localhost:8765 -L 11434:localhost:11434 ec2-user@<gpu-host> &`
+  Then set `MODEL_SERVER_URL=http://127.0.0.1:8765` and `LLM_BASE_URL=http://127.0.0.1:11434/v1`.
 
 ## How it fits LiveKit
 
